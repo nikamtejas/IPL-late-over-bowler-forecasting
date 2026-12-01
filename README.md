@@ -26,6 +26,7 @@ make test         # runs the test suite
 | `make features` | `features.py` (+ `history.py`) | `data/processed/history_{bowler,batter,league}.parquet`, `features.parquet`, `reports/features.md` |
 | `make splits` | `splits.py` | `data/processed/splits.json`, `reports/splits.md` |
 | `make baselines` | `baselines.py` | `reports/validation_baselines.json` (validation folds only) |
+| `make train` | `model.py` | `reports/grid_results.csv`, `reports/validation_model.json`, `models/random_forest.joblib` + `.json` (feature list, config hash) |
 | `make figures` | `figures.py` | `reports/figures/*.png` |
 | `make audit` | `audit.py` | `reports/data_audit.md` (data checks, exclusion log, verified overs) |
 
@@ -62,3 +63,6 @@ in `reports/weekly/`, and each week is tagged in git (`week-1`, `week-2`, ...).
   needed, wickets in hand and required rate.
 - **Features** (`reports/features.md`) are built only by `features.build_features`, which also scores an
   alternative bowler for the same situation via `bowler_override`.
+- **Random forest**: scikit-learn `RandomForestRegressor` (squared error) in a Pipeline on all 26 features. Grid over
+  max_depth, n_estimators and min_samples_leaf (`config.yaml`), chosen by mean validation MAE over the three folds,
+  then refitted on train + validation. The saved model refuses to load if the feature list or `config.yaml` changed.

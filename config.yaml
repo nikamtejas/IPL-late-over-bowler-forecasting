@@ -30,6 +30,11 @@ paths:
   splits_report: reports/splits.md
   validation_baselines: reports/validation_baselines.json
   fig_validation_baselines: reports/figures/validation_baselines.png
+  grid_results: reports/grid_results.csv
+  validation_model: reports/validation_model.json
+  fig_validation_model: reports/figures/validation_mae_by_over.png
+  model: models/random_forest.joblib
+  model_meta: models/random_forest.json
 
 download:
   url: https://cricsheet.org/downloads/ipl_json.zip
@@ -107,5 +112,16 @@ baselines:
     features: [over_number, balls_remaining, runs_needed, wickets_in_hand, required_rate]
     alpha: 0.0001
     max_iter: 1000
+
+model:
+  # Random forest (squared-error criterion) on every build_features feature. The grid is searched
+  # by mean MAE over the validation folds; the best setting is refitted on train + validation.
+  random_forest:
+    criterion: squared_error
+    grid:
+      max_depth: [4, 6, 8, null]        # null = grow until leaves reach min_samples_leaf
+      n_estimators: [200, 500]
+      min_samples_leaf: [20, 50, 100]
+    n_jobs: -1
 
 seed: 20260101

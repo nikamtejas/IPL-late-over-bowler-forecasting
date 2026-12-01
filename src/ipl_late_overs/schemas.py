@@ -101,6 +101,23 @@ def read_table(path: Path, schema: Schema) -> pd.DataFrame:
     return df
 
 
+def write_csv(df: pd.DataFrame, schema: Schema, path: Path) -> pd.DataFrame:
+    """Report tables people open in a spreadsheet; validated exactly like Parquet tables."""
+    df = schema.coerce(df).reset_index(drop=True)
+    schema.validate(df)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    return df
+
+
+def read_csv(path: Path, schema: Schema) -> pd.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found; run the stage that produces '{schema.name}'")
+    df = schema.coerce(pd.read_csv(path))
+    schema.validate(df)
+    return df
+
+
 def write_json(obj: dict[str, Any], required_keys: tuple[str, ...], path: Path) -> None:
     missing = [k for k in required_keys if k not in obj]
     if missing:
@@ -428,3 +445,30 @@ FEATURES = Schema(
 
 SPLITS_KEYS = ("seasons", "train_match_ids", "validation_match_ids", "test_match_ids", "folds", "counts")
 VALIDATION_BASELINES_KEYS = ("folds", "summary", "baseline_definitions")
+
+
+# --------------------------------------------------------------------------- #
+# Model (stage: train). Validation folds only; the test set is never read here.
+# --------------------------------------------------------------------------- #
+
+
+def grid_results_schema(n_folds: int) -> Schema:
+    """One row per random-forest setting: validation MAE in each fold and the mean over folds."""
+    return Schema(
+        name="grid_results",
+        description="Random-forest grid: validation MAE per fold and mean over folds.",
+        key=("max_depth", "n_estimators", "min_samples_leaf"),
+        columns=(
+            Col("max_depth", "int", nullable=True, min=1),  # null = unlimited depth
+            Col("n_estimators", "int", min=1),
+            Col("min_samples_leaf", "int", min=1),
+            *(Col(f"mae_fold_{k}", "float", min=0) for k in range(1, n_folds + 1)),
+            Col("mean_mae", "float", min=0),
+            Col("rank", "int", min=1),
+        ),
+    )
+
+
+MODEL_META_KEYS = ("model_file", "features", "params", "config_sha256", "trained_on", "sklearn_version")
+VALIDATION_MODEL_KEYS = ("best_params", "folds", "by_over", "summary")
+

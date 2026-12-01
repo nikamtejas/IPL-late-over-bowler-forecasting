@@ -4,7 +4,7 @@
 PYTHON ?= .venv/bin/python
 RUN := PYTHONPATH=src $(PYTHON) -m
 
-STAGES := download parse overs features splits baselines figures audit
+STAGES := download parse overs features splits baselines train figures audit
 
 .PHONY: all setup $(STAGES) test clean
 
@@ -33,7 +33,10 @@ splits: overs
 baselines: features splits
 	$(RUN) ipl_late_overs.baselines
 
-figures: overs baselines
+train: features splits
+	$(RUN) ipl_late_overs.model
+
+figures: overs baselines train
 	$(RUN) ipl_late_overs.figures
 
 audit: overs splits

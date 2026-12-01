@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 # Report styling (reference palette: one series hue, text in ink tokens, recessive grid).
 SURFACE, INK, INK_2, GRID, SERIES = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df", "#2a78d6"
 SERIES_2 = "#eb6834"  # categorical slot 2
+SERIES_3 = "#1baf7a"  # categorical slot 3 (below 3:1 contrast, so bars carry value labels)
 
 
 def _style(ax) -> None:
@@ -87,9 +88,45 @@ def validation_baselines() -> None:
     log.info("wrote %s", p.relative_to(config.REPO_ROOT))
 
 
+def validation_model() -> None:
+    """Grouped bars: validation MAE of A, B and the random forest for each late over and overall."""
+    res = schemas.read_json(config.path("validation_model"), schemas.VALIDATION_MODEL_KEYS)
+    by, s = res["by_over"], res["summary"]
+    labels = [f"Over {r['over_number']}\nn = {r['rows']}" for r in by] + ["All overs\n(pooled)"]
+    series = (("baseline_a", SERIES, "A: bowler's historical late-over mean"),
+              ("baseline_b", SERIES_2, "B: scoreboard Poisson regression"),
+              ("random_forest", SERIES_3, "Random forest (match context + history)"))
+    x = np.arange(len(labels))
+    fig, ax = plt.subplots(figsize=(10, 4.6), facecolor=SURFACE)
+    width = 0.27
+    top = 0.0
+    for i, (key, color, name) in enumerate(series):
+        vals = [r[f"mae_{key}"] for r in by] + [s[f"pooled_mae_{key}"]]
+        top = max(top, *vals)
+        bars = ax.bar(x + (i - 1) * (width + 0.01), vals, width=width, color=color, label=name, linewidth=0)
+        for bar, v in zip(bars, vals):
+            ax.text(bar.get_x() + bar.get_width() / 2, v + 0.05, f"{v:.2f}", ha="center", va="bottom", fontsize=7, color=INK_2)
+    _style(ax)
+    ax.set_xticks(x, labels, fontsize=8, color=INK_2)
+    ax.set_ylabel("MAE (runs per over)", fontsize=8, color=INK_2)
+    ax.set_ylim(0, top * 1.18)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=INK_2, ncol=3)
+    p = res["best_params"]
+    fig.suptitle("Validation MAE by over: baselines vs random forest (lower is better)", x=0.07, ha="left", fontsize=12, color=INK)
+    fig.text(0.07, 0.895, f"Validation seasons {res['folds'][0]['validation_season']}-{res['folds'][-1]['validation_season']}, "
+             f"each predicted by a model fitted on earlier seasons only. Forest: max_depth {p['max_depth']}, "
+             f"{p['n_estimators']} trees, min_samples_leaf {p['min_samples_leaf']}.", fontsize=8, color=INK_2)
+    fig.tight_layout(rect=(0.02, 0, 1, 0.88))
+    out = config.path("fig_validation_model")
+    fig.savefig(out, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
+    log.info("wrote %s", out.relative_to(config.REPO_ROOT))
+
+
 def main() -> None:
     runs_by_over()
     validation_baselines()
+    validation_model()
 
 
 if __name__ == "__main__":
